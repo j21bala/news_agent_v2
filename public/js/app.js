@@ -238,70 +238,112 @@ function claseEstadoStyle(estado) {
 }
 
 function filaTablaHTML(tipo, num, bcs, fid, prodbcs, prodfid, estado) {
-    const tipoVal = tipo || '<span class="text-slate-400 italic">Pendiente</span>';
-    const numVal = num || '<span class="text-slate-400 italic">Pendiente</span>';
+    const tipoVal = tipo ? escaparHTML(tipo) : '<span class="text-slate-400 italic">Pendiente</span>';
+    const numVal = num ? escaparHTML(num) : '<span class="text-slate-400 italic">Pendiente</span>';
     const bcsVal = bcs ? '<span class="font-bold text-green-700">✓ Sí</span>' : '<span class="text-slate-500">No</span>';
     const fidVal = fid ? '<span class="font-bold text-green-700">✓ Sí</span>' : '<span class="text-slate-500">No</span>';
-    const estadoTxt = estado || 'Investigado';
+    const estadoTxt = escaparHTML(estado || 'Investigado');
     return `
     <tr class="bg-white border-b">
         <td class="p-2 border font-semibold text-navy">${tipoVal}</td>
         <td class="p-2 border text-navy">${numVal}</td>
         <td class="p-2 border">${bcsVal}</td>
-        <td class="p-2 border text-navy">${prodbcs || '—'}</td>
+        <td class="p-2 border text-navy">${escaparHTML(prodbcs || '—')}</td>
         <td class="p-2 border">${fidVal}</td>
-        <td class="p-2 border text-navy">${prodfid || '—'}</td>
+        <td class="p-2 border text-navy">${escaparHTML(prodfid || '—')}</td>
         <td class="p-2 border text-center"><span class="px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider" style="-webkit-print-color-adjust: exact; print-color-adjust: exact; ${claseEstadoStyle(estadoTxt)}">${estadoTxt}</span></td>
     </tr>`;
 }
 
-const VINCULOS = ['Investigado', 'Capturado', 'Imputado', 'Condenado', 'Absuelto', 'Víctima', 'Testigo', 'Representante legal', 'Socio / accionista', 'Familiar', 'Funcionario', 'Contratista', 'Otro'];
-function chipsExtra(p) {
-    const x = p.extra || {}, e = escaparHTML;
-    const c = [['Alias', x.alias], ['Nacionalidad', x.nacionalidad], ['Nac.', x.fecha_nacimiento], ['Vínculo', x.vinculo], ['PEP', x.pep ? 'Sí' + (x.cargo_pep ? ' · ' + x.cargo_pep : '') : ''], ['Entidad', x.entidad], ['Ciudad', x.ciudad],
-        ['Valor', x.valor ? new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(x.valor) : ''], ['Fecha hecho', x.fecha_hecho], ['Obs.', x.obs]].filter(i => i[1]);
-    return c.map(i => `<span class="text-[11px] bg-slate-100 border border-slate-200 text-slate-700 rounded-full px-2.5 py-1"><b>${i[0]}:</b> ${e(i[1])}</span>`).join('');
-}
 function buildPersonaHTML(p, ri, pi) {
-    const ex = k => escaparHTML((p.extra && p.extra[k]) ?? '');
+    const manual = p.manual || {};
+    const valor = k => escaparHTML(manual[k] || '');
     const cls = 'w-full border border-slate-300 rounded p-2 text-sm focus:border-navy outline-none';
-    const inp = (k, l, t = 'text', ph = '') => `<div><label class="block text-xs font-bold text-slate-600 mb-1">${l}</label><input type="${t}" data-x="${k}" value="${ex(k)}" placeholder="${ph}" oninput="window.setExtra(${ri},${pi},this)" class="${cls}"></div>`;
-    const extraForm = `<div class="mb-4 pb-4 border-b border-slate-200"><h4 class="font-bold text-xs text-navy mb-3 uppercase tracking-wider">Datos adicionales del involucrado</h4>
-        <div class="grid grid-cols-2 gap-3 mb-3">${inp('alias', 'Alias / otros nombres')}${inp('nacionalidad', 'Nacionalidad')}${inp('fecha_nacimiento', 'Fecha de nacimiento', 'date')}
-        <div><label class="block text-xs font-bold text-slate-600 mb-1">Tipo de vínculo</label><select data-x="vinculo" onchange="window.setExtra(${ri},${pi},this)" class="${cls}"><option value="">Seleccionar...</option>${VINCULOS.map(v => `<option ${ex('vinculo') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-        ${inp('entidad', 'Empresa / entidad relacionada')}${inp('ciudad', 'Ciudad / departamento')}${inp('valor', 'Valor involucrado (COP)', 'number')}${inp('fecha_hecho', 'Fecha del hecho', 'date')}
-        <div><label class="block text-xs font-bold text-slate-600 mb-1">Nivel de riesgo (analista)</label><select data-x="nivel" onchange="window.setExtra(${ri},${pi},this)" class="${cls}"><option value="">Sugerido por IA</option>${['alto', 'medio', 'bajo'].map(v => `<option value="${v}" ${ex('nivel') === v ? 'selected' : ''}>${v[0].toUpperCase() + v.slice(1)}</option>`).join('')}</select></div>
-        ${inp('fuente', 'Fuente / URL de soporte', 'url', 'https://…')}</div>
-        <div class="flex gap-4 items-end mb-3"><label class="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer"><input type="checkbox" data-x="pep" ${p.extra && p.extra.pep ? 'checked' : ''} onchange="window.setExtra(${ri},${pi},this)"> Es PEP</label><div class="flex-1">${inp('cargo_pep', 'Cargo PEP', 'text', 'Ej. Alcalde, congresista')}</div></div>
-        <div><label class="block text-xs font-bold text-slate-600 mb-1">Observaciones</label><textarea data-x="obs" rows="2" oninput="window.setExtra(${ri},${pi},this)" class="${cls}">${ex('obs')}</textarea></div></div>`;
     const nivelRaw = String(p.nivel_riesgo_sugerido || 'medio').toLowerCase().trim();
     let badgeStyle = 'background-color: #b9770e !important; color: white !important;';
     if (nivelRaw === 'alto') badgeStyle = 'background-color: #b3261e !important; color: white !important;';
     if (nivelRaw === 'bajo') badgeStyle = 'background-color: #2e7d32 !important; color: white !important;';
+    const estados = ['Investigado', 'Detenido', 'Capturado', 'Imputado', 'Condenado', 'Absuelto', 'Prófugo', 'Fallecido', 'Asesinado', 'Víctima', 'Testigo'];
+    const estadoActual = p.estado_proceso || 'Investigado';
+    const opcionesEstado = estados.includes(estadoActual) ? estados : [estadoActual, ...estados];
+    const editorNarrativo = p.es_manual ? `
+        <div class="grid grid-cols-2 gap-4 mb-3">
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">Rol / vínculo</label><input type="text" value="${escaparHTML(p.cargo_o_actividad || '')}" data-pfield="cargo_o_actividad" oninput="window.actualizarCampoPersona(${ri},${pi},this)" class="${cls}"></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">Hechos / delitos</label><textarea rows="2" data-pfield="rol_en_hechos" oninput="window.actualizarCampoPersona(${ri},${pi},this)" class="${cls}">${escaparHTML(p.rol_en_hechos || '')}</textarea></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">Análisis de riesgo</label><textarea rows="2" data-pfield="analisis_riesgo" oninput="window.actualizarCampoPersona(${ri},${pi},this)" class="${cls}">${escaparHTML(p.analisis_riesgo || '')}</textarea></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">¿Por qué este nivel?</label><textarea rows="2" data-pfield="justificacion_riesgo" oninput="window.actualizarCampoPersona(${ri},${pi},this)" class="${cls}">${escaparHTML(p.justificacion_riesgo || '')}</textarea></div>
+        </div>` : '';
+    const editorManual = `
+        <div class="edit-fields no-print bg-slate-50 p-5 rounded-lg border border-slate-200 mt-5 shadow-inner">
+            <h4 class="font-bold text-xs text-navy mb-3 uppercase tracking-wider">Completar Debida Diligencia Manual</h4>
+            ${editorNarrativo}
+            <div class="grid grid-cols-2 gap-4 mb-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Tipo de identificación *</label>
+                    <select id="tipo-${ri}-${pi}" class="${cls}" onchange="window.actualizarTabla(${ri},${pi})">
+                        <option value="">Seleccionar...</option><option value="?" ${manual.tipo === '?' ? 'selected' : ''}>Desconocido</option><option value="CC" ${manual.tipo === 'CC' ? 'selected' : ''}>Cédula de Ciudadanía</option><option value="CE" ${manual.tipo === 'CE' ? 'selected' : ''}>Cédula de Extranjería</option><option value="NIT" ${manual.tipo === 'NIT' ? 'selected' : ''}>NIT</option><option value="Pasaporte" ${manual.tipo === 'Pasaporte' ? 'selected' : ''}>Pasaporte</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Número de identificación *</label>
+                    <input type="text" id="num-${ri}-${pi}" value="${valor('num')}" class="${cls}" oninput="window.actualizarTabla(${ri},${pi})">
+                </div>
+            </div>
+            <div class="flex gap-6 mb-3 text-sm font-bold text-slate-700">
+                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="bcs-${ri}-${pi}" ${manual.bcs ? 'checked' : ''} onchange="window.actualizarTabla(${ri},${pi})"> Cliente Banco (BCS)</label>
+                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="fid-${ri}-${pi}" ${manual.fid ? 'checked' : ''} onchange="window.actualizarTabla(${ri},${pi})"> Cliente Fiduciaria</label>
+            </div>
+            <div class="grid grid-cols-2 gap-4 mb-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Productos BCS</label>
+                    <input type="text" id="prodbcs-${ri}-${pi}" value="${valor('prodbcs')}" class="${cls}" oninput="window.actualizarTabla(${ri},${pi})">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Productos Fiduciaria</label>
+                    <input type="text" id="prodfid-${ri}-${pi}" value="${valor('prodfid')}" class="${cls}" oninput="window.actualizarTabla(${ri},${pi})">
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="block text-xs font-bold text-slate-600 mb-1">Editar nombre del involucrado</label>
+                <input type="text" id="nombre-edit-${ri}-${pi}" value="${escaparHTML(manual['nombre-edit'] || p.nombre || '')}" data-pfield="nombre" oninput="window.actualizarCampoPersona(${ri},${pi},this)" class="${cls}" placeholder="Nombre completo">
+            </div>
+            <div class="grid grid-cols-2 gap-4 mb-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Nivel de riesgo</label>
+                    <select data-pfield="nivel_riesgo_sugerido" onchange="window.actualizarCampoPersona(${ri},${pi},this)" class="${cls}">${['alto', 'medio', 'bajo'].map(v => `<option value="${v}" ${nivelRaw === v ? 'selected' : ''}>${v[0].toUpperCase() + v.slice(1)}</option>`).join('')}</select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Estado del investigado</label>
+                    <select data-pfield="estado_proceso" onchange="window.actualizarCampoPersona(${ri},${pi},this)" class="${cls}">${opcionesEstado.map(v => `<option value="${escaparHTML(v)}" ${estadoActual === v ? 'selected' : ''}>${escaparHTML(v)}</option>`).join('')}</select>
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Recomendación del analista</label>
+                <textarea id="recom-${ri}-${pi}" class="w-full border border-slate-300 rounded p-3 text-sm h-20 focus:border-navy outline-none" placeholder="Escribe tu recomendación..." oninput="window.actualizarRecomendacion(${ri},${pi})">${valor('recom')}</textarea>
+            </div>
+        </div>`;
 
     return `
-    <div class="persona-card bg-white border border-slate-200 rounded-xl p-6 mb-5 shadow-sm break-inside-avoid" id="persona-${ri}-${pi}" data-estado="${p.estado_proceso || 'Investigado'}">
+    <div class="persona-card bg-white border border-slate-200 rounded-xl p-6 mb-5 shadow-sm break-inside-avoid" id="persona-${ri}-${pi}" data-estado="${escaparHTML(p.estado_proceso || 'Investigado')}">
         <div class="flex justify-between items-start mb-4">
             <div class="flex gap-4 items-center">
                 <div class="w-12 h-12 rounded-full bg-navy text-white flex items-center justify-center shadow" style="-webkit-print-color-adjust: exact; print-color-adjust: exact; background-color: #0f1b2d !important;"><i class="fa-solid fa-user"></i></div>
                 <div>
-                    <div class="font-bold text-lg text-navy" id="nombre-display-${ri}-${pi}">${p.nombre || 'Sin identificar'}</div>
-                    <div class="text-xs text-slate-500">${p.cargo_o_actividad || ''}</div>
+                    <div class="font-bold text-lg text-navy" id="nombre-display-${ri}-${pi}">${escaparHTML(manual['nombre-edit'] || p.nombre || 'Sin identificar')}</div>
+                    <div class="text-xs text-slate-500" id="rol-display-${ri}-${pi}">${escaparHTML(p.cargo_o_actividad || '')}</div>
                 </div>
             </div>
             <div class="flex gap-3 items-center">
-                <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest shadow-sm" style="-webkit-print-color-adjust: exact; print-color-adjust: exact; ${badgeStyle}">${nivelRaw.toUpperCase()}</span>
+                <span id="riesgo-display-${ri}-${pi}" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest shadow-sm" style="-webkit-print-color-adjust: exact; print-color-adjust: exact; ${badgeStyle}">${nivelRaw.toUpperCase()}</span>
                 <button class="no-print text-red-500 hover:text-red-700 bg-red-50 p-2 rounded" onclick="window.eliminarPersona(${ri}, ${pi})"><i class="fa-solid fa-trash"></i></button>
             </div>
         </div>
 
         <div class="text-sm text-navy mb-5 space-y-2 leading-relaxed">
-            <div><strong class="text-slate-800">Hechos / Delitos:</strong> ${resaltar(p.rol_en_hechos)}</div>
-            <div><strong class="text-slate-800">Análisis de riesgo:</strong> ${resaltar(p.analisis_riesgo)}</div>
-            <div class="text-xs text-slate-500 italic mt-2"><strong class="text-slate-600">¿Por qué este nivel?</strong> ${resaltar(p.justificacion_riesgo) || 'No especificado'}</div>
+            <div><strong class="text-slate-800">Hechos / Delitos:</strong> <span id="hechos-display-${ri}-${pi}">${resaltar(escaparHTML(p.rol_en_hechos))}</span></div>
+            <div><strong class="text-slate-800">Análisis de riesgo:</strong> <span id="analisis-display-${ri}-${pi}">${resaltar(escaparHTML(p.analisis_riesgo))}</span></div>
+            <div class="text-xs text-slate-500 italic mt-2"><strong class="text-slate-600">¿Por qué este nivel?</strong> <span id="justificacion-display-${ri}-${pi}">${resaltar(escaparHTML(p.justificacion_riesgo)) || 'No especificado'}</span></div>
         </div>
-
-        <div id="extra-view-${ri}-${pi}" class="flex flex-wrap gap-2 mb-4">${chipsExtra(p)}</div>
 
         <div class="tabla-datos mt-4 overflow-x-auto rounded border">
             <table class="w-full text-left text-xs">
@@ -310,50 +352,12 @@ function buildPersonaHTML(p, ri, pi) {
                         <th class="p-2 border">TIPO ID</th><th class="p-2 border">NÚMERO ID</th><th class="p-2 border">CTE BCS</th><th class="p-2 border">PROD BCS</th><th class="p-2 border">CTE FIDU</th><th class="p-2 border">PROD FIDU</th><th class="p-2 border text-center">ESTADO</th>
                     </tr>
                 </thead>
-                <tbody id="tabla-body-${ri}-${pi}">${filaTablaHTML('', '', false, false, '', '', p.estado_proceso)}</tbody>
+                <tbody id="tabla-body-${ri}-${pi}">${filaTablaHTML(manual.tipo || '', manual.num || '', manual.bcs, manual.fid, manual.prodbcs || '', manual.prodfid || '', p.estado_proceso)}</tbody>
             </table>
         </div>
 
-        <div class="recomendacion-box hidden mt-4 bg-amber-50 border-l-4 border-amber-500 p-4 rounded text-sm text-navy shadow-inner" id="recom-display-${ri}-${pi}" style="-webkit-print-color-adjust: exact; print-color-adjust: exact; background-color: #fffbeb !important; border-left-color: #f59e0b !important;"></div>
-
-        <div class="edit-fields no-print bg-slate-50 p-5 rounded-lg border border-slate-200 mt-5 shadow-inner">
-            <h4 class="font-bold text-xs text-navy mb-3 uppercase tracking-wider">Completar Debida Diligencia Manual</h4>
-            <div class="grid grid-cols-2 gap-4 mb-3">
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Tipo de identificación *</label>
-                    <select id="tipo-${ri}-${pi}" class="w-full border border-slate-300 rounded p-2 text-sm focus:border-navy outline-none" onchange="window.actualizarTabla(${ri},${pi})">
-                        <option value="">Seleccionar...</option><option value="?">Desconocido</option><option value="CC">Cédula de Ciudadanía</option><option value= "CE">Cédula de Extranjería</option><option value="NIT">NIT</option><option value="Pasaporte">Pasaporte</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Número de identificación *</label>
-                    <input type="text" id="num-${ri}-${pi}" class="w-full border border-slate-300 rounded p-2 text-sm focus:border-navy outline-none" placeholder="Ej. 1000123456" oninput="window.actualizarTabla(${ri},${pi})">
-                </div>
-            </div>
-            <div class="flex gap-6 mb-3 text-sm font-bold text-slate-700">
-                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="bcs-${ri}-${pi}" onchange="window.actualizarTabla(${ri},${pi})"> Cliente Banco (BCS)</label>
-                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="fid-${ri}-${pi}" onchange="window.actualizarTabla(${ri},${pi})"> Cliente Fiduciaria</label>
-            </div>
-            <div class="grid grid-cols-2 gap-4 mb-3">
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Productos BCS</label>
-                    <input type="text" id="prodbcs-${ri}-${pi}" class="w-full border border-slate-300 rounded p-2 text-sm focus:border-navy outline-none" placeholder="Ej. Cuenta de ahorros" oninput="window.actualizarTabla(${ri},${pi})">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Productos Fiduciaria</label>
-                    <input type="text" id="prodfid-${ri}-${pi}" class="w-full border border-slate-300 rounded p-2 text-sm focus:border-navy outline-none" placeholder="Ej. Fideicomiso X" oninput="window.actualizarTabla(${ri},${pi})">
-                </div>
-            </div>
-            <div class="mb-3">
-                <label class="block text-xs font-bold text-slate-600 mb-1">Editar nombre del involucrado</label>
-                <input type="text" id="nombre-edit-${ri}-${pi}" value="${p.nombre || ''}" class="w-full border border-slate-300 rounded p-2 text-sm focus:border-navy outline-none" placeholder="Nombre completo" oninput="document.getElementById('nombre-display-${ri}-${pi}').textContent=this.value">
-            </div>
-            ${extraForm}
-            <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Recomendación del analista para el Comité</label>
-                <textarea id="recom-${ri}-${pi}" class="w-full border border-slate-300 rounded p-3 text-sm h-20 focus:border-navy outline-none" placeholder="Escribe tu recomendación..." oninput="window.actualizarRecomendacion(${ri},${pi})"></textarea>
-            </div>
-        </div>
+        <div class="recomendacion-box ${manual.recom ? '' : 'hidden'} mt-4 bg-amber-50 border-l-4 border-amber-500 p-4 rounded text-sm text-navy shadow-inner" id="recom-display-${ri}-${pi}" style="-webkit-print-color-adjust: exact; print-color-adjust: exact; background-color: #fffbeb !important; border-left-color: #f59e0b !important;">${manual.recom ? `<strong class="text-amber-900 block mb-1">Recomendación del analista:</strong> ${escaparHTML(manual.recom).replace(/\n/g, '<br>')}` : ''}</div>
+        ${editorManual}
     </div>`;
 }
 
@@ -372,12 +376,43 @@ window.actualizarTabla = function(ri, pi) {
     }
 };
 
+window.actualizarCampoPersona = function(ri, pi, el) {
+    const persona = reportes[ri]?.personas?.[pi];
+    if (!persona) return;
+    const campo = el.dataset.pfield;
+    persona[campo] = el.value;
+
+    const destinos = {
+        nombre: `nombre-display-${ri}-${pi}`,
+        cargo_o_actividad: `rol-display-${ri}-${pi}`,
+        rol_en_hechos: `hechos-display-${ri}-${pi}`,
+        analisis_riesgo: `analisis-display-${ri}-${pi}`,
+        justificacion_riesgo: `justificacion-display-${ri}-${pi}`
+    };
+    const destino = destinos[campo] && document.getElementById(destinos[campo]);
+    if (destino) destino.textContent = el.value || (campo === 'justificacion_riesgo' ? 'No especificado' : '');
+
+    if (campo === 'nivel_riesgo_sugerido') {
+        const badge = document.getElementById(`riesgo-display-${ri}-${pi}`);
+        const colores = { alto: '#b3261e', medio: '#b9770e', bajo: '#2e7d32' };
+        if (badge) {
+            badge.textContent = (el.value || 'medio').toUpperCase();
+            badge.style.setProperty('background-color', colores[el.value] || colores.medio, 'important');
+        }
+    }
+    if (campo === 'estado_proceso') {
+        const card = document.getElementById(`persona-${ri}-${pi}`);
+        if (card) card.dataset.estado = el.value;
+        window.actualizarTabla(ri, pi);
+    }
+};
+
 window.actualizarRecomendacion = function(ri, pi) {
     const texto = document.getElementById(`recom-${ri}-${pi}`)?.value.trim();
     const disp = document.getElementById(`recom-display-${ri}-${pi}`);
     if (!disp) return;
     if (texto) {
-        disp.innerHTML = `<strong class="text-amber-900 block mb-1">Recomendación del analista:</strong> ${texto.replace(/\n/g, '<br>')}`;
+        disp.innerHTML = `<strong class="text-amber-900 block mb-1">Recomendación del analista:</strong> ${escaparHTML(texto).replace(/\n/g, '<br>')}`;
         disp.classList.remove('hidden');
         disp.style.display = 'block';
     } else {
@@ -387,7 +422,7 @@ window.actualizarRecomendacion = function(ri, pi) {
 };
 
 window.agregarPersona = function(ri) {
-    const personaVacia = { nombre: 'Nuevo involucrado', rol_en_hechos: '', cargo_o_actividad: '', analisis_riesgo: '', estado_proceso: 'Investigado', justificacion_riesgo: '', nivel_riesgo_sugerido: 'medio' };
+    const personaVacia = { nombre: 'Nuevo involucrado', rol_en_hechos: '', cargo_o_actividad: '', analisis_riesgo: '', estado_proceso: 'Investigado', justificacion_riesgo: '', nivel_riesgo_sugerido: 'medio', es_manual: true, manual: {} };
     if (!reportes[ri].personas) reportes[ri].personas = [];
     const pi = reportes[ri].personas.length;
     reportes[ri].personas.push(personaVacia);
@@ -455,23 +490,15 @@ window.exportarExcel = function() {
 
 
 // ---------- Persistencia de lo que el analista completa a mano ----------
-window.setExtra = function(ri, pi, el) {
-    const p = reportes[ri]?.personas?.[pi]; if (!p) return;
-    (p.extra = p.extra || {})[el.dataset.x] = el.type === 'checkbox' ? el.checked : el.value;
-    if (el.dataset.x === 'nivel' && el.value) { p.nivel_riesgo_sugerido = el.value; return refrescarPersona(ri, pi); }
-    const v = document.getElementById(`extra-view-${ri}-${pi}`); if (v) v.innerHTML = chipsExtra(p);
-};
-function refrescarPersona(ri, pi) {
-    guardarManual();
-    const card = document.getElementById(`persona-${ri}-${pi}`); if (!card) return;
-    const t = document.createElement('div'); t.innerHTML = buildPersonaHTML(reportes[ri].personas[pi], ri, pi);
-    card.replaceWith(t.firstElementChild); aplicarManual(document.getElementById(`persona-${ri}-${pi}`));
-}
 function guardarManual() {
     document.querySelectorAll('.persona-card').forEach(card => {
         const [ri, pi] = card.id.replace('persona-', '').split('-'); const p = reportes[ri]?.personas?.[pi]; if (!p) return;
-        const m = {}; card.querySelectorAll('.edit-fields [id]').forEach(e => { m[e.id.replace(/-\d+-\d+$/, '')] = e.type === 'checkbox' ? e.checked : e.value; });
-        p.manual = m;
+        const editor = card.querySelector('.edit-fields');
+        if (editor) {
+            const m = p.manual || {};
+            editor.querySelectorAll('[id]').forEach(e => { m[e.id.replace(/-\d+-\d+$/, '')] = e.type === 'checkbox' ? e.checked : e.value; });
+            p.manual = m;
+        }
     });
 }
 function aplicarManual(card) {
@@ -481,6 +508,10 @@ function aplicarManual(card) {
     window.actualizarTabla(+ri, +pi); window.actualizarRecomendacion(+ri, +pi);
 }
 document.addEventListener('input', e => {
+    if (!e.target.closest || !e.target.closest('#reportes-container')) return;
+    clearTimeout(window.__gm); window.__gm = setTimeout(() => { guardarManual(); Historial.sync('noticias'); }, 900);
+});
+document.addEventListener('change', e => {
     if (!e.target.closest || !e.target.closest('#reportes-container')) return;
     clearTimeout(window.__gm); window.__gm = setTimeout(() => { guardarManual(); Historial.sync('noticias'); }, 900);
 });
