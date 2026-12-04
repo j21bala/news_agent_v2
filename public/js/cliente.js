@@ -40,6 +40,12 @@ window.mostrarPreviewImagenes = async function () {
     }
 
     for (const file of archivos) {
+        const mimeType = file.type || 'image/jpeg';
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)) {
+            alert(`El archivo "${file.name}" no es un formato de imagen permitido.`);
+            continue;
+        }
+
         try {
             const base64 = await leerArchivoBase64(file);
 
@@ -51,7 +57,7 @@ window.mostrarPreviewImagenes = async function () {
                 id,
                 base64,
                 nombre: file.name,
-                mimeType: file.type || 'image/jpeg'
+                mimeType
             });
 
             const div = document.createElement('div');
@@ -59,21 +65,20 @@ window.mostrarPreviewImagenes = async function () {
             div.id = `img-cliente-${id}`;
             div.className = 'relative w-24 h-24 rounded-xl overflow-hidden border border-slate-200 shadow-sm group';
 
-            div.innerHTML = `
-                <img
-                    src="data:${file.type || 'image/jpeg'};base64,${base64}"
-                    class="w-full h-full object-cover"
-                    alt="${file.name}"
-                >
+            const preview = document.createElement('img');
+            preview.src = `data:${mimeType};base64,${base64}`;
+            preview.className = 'w-full h-full object-cover';
+            preview.alt = file.name;
 
-                <button
-                    type="button"
-                    onclick="window.quitarImagenCliente(${id})"
-                    class="absolute top-1 right-1 w-5 h-5 bg-navy/80 text-white rounded-full text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            `;
+            const removeButton = document.createElement('button');
+            removeButton.type = 'button';
+            removeButton.className = 'absolute top-1 right-1 w-5 h-5 bg-navy/80 text-white rounded-full text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity';
+            removeButton.addEventListener('click', () => window.quitarImagenCliente(id));
+
+            const icon = document.createElement('i');
+            icon.className = 'fa-solid fa-xmark';
+            removeButton.appendChild(icon);
+            div.append(preview, removeButton);
 
             cont.appendChild(div);
         } catch (error) {
