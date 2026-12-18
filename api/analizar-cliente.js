@@ -226,19 +226,6 @@ module.exports = protegerRuta(async (req, res) => {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Método no permitido' });
   }
-  const proveedor = String(process.env.CRUCE_AI_PROVIDER || '').toLowerCase();
-  if (process.env.CRUCE_AI_PRIVACY_CONFIRMED !== 'true' || !['gemini', 'groq'].includes(proveedor)) {
-    return res.status(503).json({
-      error: 'Cruce Masivo está deshabilitado: falta configurar un proveedor aprobado para datos privados.'
-    });
-  }
-  if (proveedor === 'gemini' && !process.env.GEMINI_API_KEY) {
-    return res.status(503).json({ error: 'El proveedor privado aprobado no está configurado.' });
-  }
-  if (proveedor === 'groq' && !process.env.GROQ_API_KEY) {
-    return res.status(503).json({ error: 'El proveedor privado aprobado no está configurado.' });
-  }
-
   const { imagenes } = req.body || {};
   if (!Array.isArray(imagenes) || imagenes.length === 0) {
     return res.status(400).json({ error: 'No se enviaron imágenes para analizar.' });
@@ -257,12 +244,24 @@ module.exports = protegerRuta(async (req, res) => {
   if (!imagenesValidas) {
     return res.status(400).json({ error: 'Una o más imágenes tienen un formato no permitido.' });
   }
+  if (!process.env.GEMINI_API_KEY && !process.env.GROQ_API_KEY) {
+    return res.status(503).json({ error: 'No hay un proveedor de IA configurado.' });
+  }
+
   try {
     let resultado;
-    if (proveedor === 'gemini') {
-      resultado = await intentarGemini(imagenes);
-    } else {
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        resultado = await intentarGemini(imagenes);
+      } catch (error) {
+        console.warn('Gemini falló; se intentará Groq visión:', error.name || 'Error');
+      }
+    }
+    if (!resultado && process.env.GROQ_API_KEY) {
       resultado = await intentarGroqVision(imagenes);
+    }
+    if (!resultado) {
+      throw new Error('Ningún proveedor de IA pudo analizar los documentos.');
     }
     console.log('Motor usado en analizar-cliente:', resultado.motor);
     return res.status(200).json(resultado.data);
